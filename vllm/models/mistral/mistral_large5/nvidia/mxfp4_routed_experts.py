@@ -499,6 +499,12 @@ class MistralModelOptMxfp4Mxfp8RoutedExpertsConfig(ModelOptMxFp8Config):
         self, layer: torch.nn.Module, prefix: str
     ) -> QuantizeMethodBase | None:
         if isinstance(layer, RoutedExperts) and not self.is_layer_excluded(prefix):
+            # SM120 (RTX PRO 6000 / RTX 50xx): the CuTe-DSL W4A8 experts are
+            # SM100-only, so packed MXFP4 checkpoints take the generic MXFP4
+            # path. Only Humming supports CLAMPED_RELU2_NO_MUL there, so serve
+            # with `--moe-backend humming`.
+            if current_platform.is_device_capability(120) and self.packed_routed_experts:
+                return Mxfp4MoEMethod(moe=layer.moe_config)
             if current_platform.is_device_capability(90):
                 if self.packed_routed_experts:
                     return Mxfp4MoEMethod(moe=layer.moe_config)
